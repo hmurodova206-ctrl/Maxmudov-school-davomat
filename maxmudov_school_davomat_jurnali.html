@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <title>Maxmudov School — Davomat jurnali</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: ['selector', '[data-theme="dark"]'],
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Golos Text"', 'system-ui', '-apple-system', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --bg: #eef3f8;
+      --card: #ffffff;
+      --text: #14243d;
+      --muted: #5d6c84;
+      --line: #c9d7e8;
+      --primary: #1d4fbf;
+      --ok: #137a47;
+      --bad: #c22f3d;
+      --exc: #946200;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        color-scheme: dark;
+        --bg: #101722;
+        --card: #18212f;
+        --text: #e7eefa;
+        --muted: #96a6c0;
+        --line: #2c3a50;
+        --primary: #80a6ff;
+        --ok: #4ccb8a;
+        --bad: #ff7a86;
+        --exc: #f0bd4f;
+      }
+    }
+
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #101722;
+      --card: #18212f;
+      --text: #e7eefa;
+      --muted: #96a6c0;
+      --line: #2c3a50;
+      --primary: #80a6ff;
+      --ok: #4ccb8a;
+      --bad: #ff7a86;
+      --exc: #f0bd4f;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Golos Text", system-ui, -apple-system, sans-serif;
+    }
+
+    .surface {
+      background: var(--card);
+      border-color: var(--line);
+    }
+
+    .muted {
+      color: var(--muted);
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: var(--card);
+    }
+
+    .mark-p { color: var(--ok); font-weight: 800; }
+    .mark-a { color: var(--bad); font-weight: 800; }
+    .mark-e { color: var(--exc); font-weight: 800; }
+
+    .journal-table {
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    .journal-table th,
+    .journal-table td {
+      border: 1px solid var(--line);
+      padding: 4px 6px;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .journal-table th:first-child,
+    .journal-table td:first-child {
+      position: sticky;
+      left: 0;
+      background: var(--card);
+      text-align: left;
+      z-index: 2;
+      box-shadow: 2px 0 6px -4px rgba(0, 0, 0, 0.25);
+    }
+
+    .journal-table th:first-child {
+      z-index: 3;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+  <main class="max-w-6xl mx-auto px-3 sm:px-5 py-4 sm:py-6 space-y-3">
+    <!-- Sarlavha va mavzu almashtirgich -->
+    <header class="flex flex-wrap items-end justify-between gap-3 pb-3 border-b-4 border-double" style="border-color: var(--bad);">
+      <div>
+        <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight" style="color: var(--primary);">Maxmudov School</h1>
+        <p class="text-sm muted">Ustoz: Maxmudov Shuhrat • Real vaqtli davomat jurnali</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="sync-badge" class="text-xs px-2.5 py-1 rounded-full border surface muted" role="status">Lokal rejim</span>
+        <button type="button" id="theme-toggle" class="text-xs sm:text-sm px-3 py-1.5 rounded-lg border surface font-semibold hover:opacity-90">
+          Mavzu
+        </button>
+      </div>
+    </header>
+
+    <!-- Fanlar va guruhlar -->
+    <section class="space-y-2">
+      <div id="subs" class="flex flex-wrap gap-2"></div>
+      <div id="grps" class="flex flex-wrap gap-2"></div>
+      <div id="ginfo" class="flex flex-wrap gap-2 items-center"></div>
+    </section>
+
+    <!-- Ko'rinish, sana va qidiruv -->
+    <section class="flex flex-wrap gap-2 items-center">
+      <button type="button" data-view="month" class="px-3 py-2 rounded-lg border surface text-sm font-semibold">Oylik jurnal</button>
+      <button type="button" data-view="day" class="px-3 py-2 rounded-lg border surface text-sm font-semibold">Kunlik ro‘yxat</button>
+      <input type="date" id="dt" aria-label="Sana" class="px-3 py-2 rounded-lg border surface text-sm">
+      <input id="q" type="search" placeholder="Ism yoki telefon bo‘yicha qidiruv" class="flex-1 min-w-[180px] px-3 py-2 rounded-lg border surface text-sm">
+    </section>
+
+    <!-- Yangi o'quvchi qo'shish -->
+    <section class="flex flex-wrap gap-2 items-center">
+      <input id="nm" type="text" placeholder="Yangi o‘quvchi ismi" maxlength="60" class="flex-[2] min-w-[180px] px-3 py-2 rounded-lg border surface text-sm">
+      <input id="ph" type="tel" placeholder="Telefon" maxlength="20" class="flex-1 min-w-[130px] px-3 py-2 rounded-lg border surface text-sm">
+      <button type="button" id="add" class="btn-primary px-4 py-2 rounded-lg border text-sm font-semibold hover:opacity-95">Qo‘shish</button>
+    </section>
+
+    <!-- Xulosa -->
+    <div id="sum" class="text-sm muted"></div>
+
+    <!-- Asosiy jurnal / ro'yxat -->
+    <section id="main"></section>
+
+    <!-- Amallar va holat xabari -->
+    <footer class="flex flex-wrap items-center justify-between gap-2 pt-1">
+      <div class="flex flex-wrap gap-2">
+        <button type="button" id="csv" class="px-3.5 py-2 rounded-lg border surface text-sm font-semibold hover:opacity-90">CSV yuklab olish</button>
+        <button type="button" id="cfg-open" class="px-3.5 py-2 rounded-lg border surface text-sm font-semibold hover:opacity-90">Firebase sozlamasi</button>
+      </div>
+      <p id="msg" class="text-sm muted" role="status"></p>
+    </footer>
+  </main>
+
+  <!-- Firebase konfiguratsiya modali -->
+  <div id="cfg-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 p-4">
+    <div class="w-full max-w-lg rounded-xl border surface p-4 sm:p-5 space-y-3 shadow-xl">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-bold">Umumiy baza (Firebase Firestore)</h2>
+        <button type="button" id="cfg-close" class="px-2.5 py-1 rounded-lg border surface text-sm">Yopish</button>
+      </div>
+      <p class="text-xs muted leading-relaxed">
+        Boshqa qurilmalarda ham qo‘shilgan ismlar ko‘rinishi uchun Firebase loyihangizdagi <code>firebaseConfig</code> JSON obyektini kiriting.
+      </p>
+      <textarea id="cfg-input" rows="7" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","storageBucket":"...","messagingSenderId":"...","appId":"..."}' class="w-full rounded-lg border surface p-2.5 text-xs font-mono"></textarea>
+      <div class="flex flex-wrap justify-end gap-2">
+        <button type="button" id="cfg-clear" class="px-3 py-2 rounded-lg border surface text-sm">Tozalash (Lokal)</button>
+        <button type="button" id="cfg-save" class="btn-primary px-4 py-2 rounded-lg border text-sm font-semibold">Saqlash va ulash</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase Compat SDK -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+  <script>
+    /**
+     * Ixtiyoriy: o'zingizning Firebase loyiha konfiguratsiyasini shu yerga qo'yishingiz mumkin.
+     * Agar bo'sh qolsa, foydalanuvchi modal orqali kiritishi yoki localStorage zaxirasidan foydalanishi mumkin.
+     */
+    const EMBEDDED_FIREBASE_CONFIG = null;
+
+    const SUB = { english: "Ingliz tili", math: "Matematika" };
+    const MK = { p: "K", a: "Y", e: "S" };
+    const NEXT = { "": "p", p: "a", a: "e", e: "" };
+    const STORAGE_KEY = "mschool_v1";
+    const CFG_KEY = "mschool_firebase_cfg_v1";
+    const THEME_KEY = "mschool_theme_v1";
+
+    let S = [];
+    let G = {};
+    let sub = "english";
+    let grp = 1;
+    let view = "month";
+    let db = null;
+    let unsubStudents = null;
+    let unsubGroups = null;
+    let armed = "";
+    let ready = false;
+
+    const $ = (id) => document.getElementById(id);
+    const pad = (n) => String(n).padStart(2, "0");
+    const now = new Date();
+    let date = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+
+    const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
+    const say = (t) => { $("msg").textContent = t; };
+    const setBadge = (text, active) => {
+      const el = $("sync-badge");
+      el.textContent = text;
+      el.style.borderColor = active ? "var(--ok)" : "var(--line)";
+      el.style.color = active ? "var(--ok)" : "var(--muted)";
+    };
+
+    const fail = (err) => {
+      console.error(err);
+      say("Saqlanmadi. Internetni yoki Firestore qoidalarini tekshiring.");
+    };
+
+    function saveLocal() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ S, G }));
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function loadLocal() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        S = Array.isArray(parsed.S) ? parsed.S : [];
+        G = parsed.G && typeof parsed.G === "object" ? parsed.G : {};
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function putDoc(col, id, data) {
+      saveLocal();
+      if (!db) return;
+      db.collection(col).doc(id).set(data, { merge: true }).catch(fail);
+    }
+
+    function deleteStudent(id) {
+      S = S.filter((s) => s.id !== id);
+      saveLocal();
+      if (!db) return;
+      db.collection("students").doc(id).delete().catch(fail);
+    }
+
+    function groups(subjectKey) {
+      const nums = new Set([1, 2, 3, 4]);
+      Object.values(G).forEach((g) => {
+        if (g && g.subject === subjectKey && typeof g.num === "number") nums.add(g.num);
+      });
+      return [...nums]
+        .sort((a, b) => a - b)
+        .map((num) => ({
+          subject: subjectKey,
+          num,
+          name: `${num}-guruh`,
+          time: "",
+          ...(G[`${subjectKey}-${num}`] || {})
+        }))
+        .filter((g) => !g.hidden);
+    }
+
+    const allStudents = () =>
+      S.filter((s) => s.subject === sub && s.group === grp)
+        .sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "uz"));
+
+    const shownStudents = () => {
+      const q = $("q").value.trim().toLowerCase();
+      if (!q) return allStudents();
+      return allStudents().filter((s) => `${s.name || ""} ${s.phone || ""}`.toLowerCase().includes(q));
+    };
+
+    const daysInMonth = () => {
+      const [y, m] = date.split("-").map(Number);
+      const count = new Date(y, m, 0).getDate();
+      return Array.from({ length: count }, (_, i) => `${date.slice(0, 8)}${pad(i + 1)}`);
+    };
+
+    function totals(student) {
+      const c = { p: 0, a: 0, e: 0 };
+      const att = student.att || {};
+      daysInMonth().forEach((d) => {
+        const v = att[d];
+        if (v && c[v] !== undefined) c[v]++;
+      });
+      const n = c.p + c.a + c.e;
+      c.pc = n ? `${Math.round((c.p / n) * 100)}%` : "—";
+      return c;
+    }
+
+    function copyText(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text)
+          .then(() => say("Nusxalandi. Telegram yoki SMS’ga qo‘ying."))
+          .catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+
+    function fallbackCopy(text) {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        say("Nusxalandi. Telegram yoki SMS’ga qo‘ying.");
+      } catch (err) {
+        say(text);
+      }
+    }
+
+    function render() {
+      const gs = groups(sub);
+      if (!gs.some((g) => g.num === grp)) grp = gs[0]?.num || 0;
+      const currentGroup = gs.find((x) => x.num === grp);
+      const list = shownStudents();
+      const mon = date.slice(0, 7);
+
+      // Fanlar
+      $("subs").innerHTML = Object.entries(SUB).map(([k, label]) => {
+        const active = k === sub;
+        return `<button type="button" data-sub="${k}" class="px-3.5 py-2 rounded-lg border text-sm font-semibold ${active ? "btn-primary" : "surface"}">${esc(label)}</button>`;
+      }).join("");
+
+      // Guruhlar
+      $("grps").innerHTML =
+        gs.map((g) => {
+          const active = g.num === grp;
+          return `<button type="button" data-grp="${g.num}" class="px-3 py-1.5 rounded-lg border text-sm font-semibold ${active ? "btn-primary" : "surface"}">${esc(g.name)}</button>`;
+        }).join("") +
+        `<button type="button" id="newg" class="px-3 py-1.5 rounded-lg border surface text-sm font-semibold hover:opacity-90">+ Yangi guruh</button>`;
+
+      // Guruh ma'lumotlari
+      $("ginfo").innerHTML = currentGroup
+        ? `<input id="gname" aria-label="Guruh nomi" value="${esc(currentGroup.name)}" class="px-3 py-1.5 rounded-lg border surface text-sm w-44">
+           <input id="gtime" placeholder="Du-Cho-Ju, 14:00" value="${esc(currentGroup.time)}" class="px-3 py-1.5 rounded-lg border surface text-sm w-48">
+           <button type="button" id="delg" class="px-3 py-1.5 rounded-lg border surface text-sm font-semibold ${armed === "g" ? "mark-a" : ""}">${armed === "g" ? "O‘chirilsinmi?" : "Guruhni o‘chirish"}</button>`
+        : "";
+
+      // Ko'rinish tugmalari
+      document.querySelectorAll("[data-view]").forEach((btn) => {
+        const isActive = btn.dataset.view === view;
+        btn.className = `px-3 py-2 rounded-lg border text-sm font-semibold ${isActive ? "btn-primary" : "surface"}`;
+      });
+
+      // Xulosa
+      const all = allStudents();
+      const counts = { p: 0, a: 0, e: 0 };
+      all.forEach((s) => {
+        const v = (s.att || {})[date];
+        if (v && counts[v] !== undefined) counts[v]++;
+      });
+      $("sum").textContent = `Jami ${all.length} o‘quvchi. ${date}: keldi ${counts.p}, kelmadi ${counts.a}, sababli ${counts.e}`;
+
+      if (!list.length) {
+        $("main").innerHTML = `<div class="rounded-xl border surface p-6 text-center muted">${ready ? "O‘quvchi topilmadi. Yuqoridan qo‘shing." : "Yuklanmoqda…"}</div>`;
+        return;
+      }
+
+      if (view === "month") {
+        const ds = daysInMonth();
+        const headerDays = ds.map((d) => `<th>${+d.slice(8)}</th>`).join("");
+        const rows = list.map((s) => {
+          const t = totals(s);
+          const cells = ds.map((d) => {
+            const v = (s.att || {})[d] || "";
+            const cls = v === "p" ? "mark-p" : v === "a" ? "mark-a" : v === "e" ? "mark-e" : "muted";
+            return `<td><button type="button" data-id="${esc(s.id)}" data-day="${d}" aria-label="${d}" class="w-7 h-7 rounded ${cls} hover:bg-black/5 dark:hover:bg-white/10">${MK[v] || "·"}</button></td>`;
+          }).join("");
+          return `<tr>
+            <td class="font-medium">${esc(s.name)}</td>
+            ${cells}
+            <td class="mark-p">${t.p}</td>
+            <td class="mark-a">${t.a}</td>
+            <td class="mark-e">${t.e}</td>
+            <td class="font-semibold">${t.pc}</td>
+          </tr>`;
+        }).join("");
+
+        $("main").innerHTML = `
+          <div class="rounded-xl border surface overflow-x-auto">
+            <table class="journal-table w-full">
+              <thead>
+                <tr>
+                  <th>O‘quvchi (${mon})</th>
+                  ${headerDays}
+                  <th>K</th><th>Y</th><th>S</th><th>%</th>
+                </tr>
+              </thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>`;
+      } else {
+        $("main").innerHTML = `<div class="rounded-xl border surface divide-y" style="border-color: var(--line);">` +
+          list.map((s) => {
+            const v = (s.att || {})[date] || "";
+            const paid = Boolean((s.paid || {})[mon]);
+            const paidMonths = Object.keys(s.paid || {}).filter((k) => s.paid[k]).sort().join(", ") || "yo‘q";
+            const attButtons = [["p", "Keldi"], ["a", "Kelmadi"], ["e", "Sababli"]].map(([k, label]) => {
+              const active = v === k;
+              return `<button type="button" data-id="${esc(s.id)}" data-set="${k}" class="px-3 py-1.5 rounded-lg border text-xs sm:text-sm font-semibold ${active ? "btn-primary" : "surface"}">${label}</button>`;
+            }).join("");
+
+            return `<div class="p-3 sm:p-4 space-y-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <div class="flex-1 min-w-[160px] font-bold">${esc(s.name)} <span class="text-xs font-normal muted">${esc(s.phone || "")}</span></div>
+                ${attButtons}
+                <button type="button" data-id="${esc(s.id)}" data-pay="1" class="px-3 py-1.5 rounded-lg border surface text-xs sm:text-sm font-semibold ${paid ? "mark-p" : "mark-a"}">${paid ? "To‘lagan" : "Qarzdor"}</button>
+                ${v === "a" ? `<button type="button" data-id="${esc(s.id)}" data-tell="1" class="px-3 py-1.5 rounded-lg border surface text-xs sm:text-sm hover:opacity-90">Xabarni nusxalash</button>` : ""}
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <input type="text" data-id="${esc(s.id)}" data-note="1" placeholder="Izoh" value="${esc((s.note || {})[date] || "")}" class="flex-1 min-w-[180px] px-3 py-1.5 rounded-lg border surface text-sm">
+                <select data-id="${esc(s.id)}" data-move="1" aria-label="Boshqa guruhga ko‘chirish" class="px-3 py-1.5 rounded-lg border surface text-sm">
+                  ${gs.map((x) => `<option value="${x.num}" ${x.num === grp ? "selected" : ""}>${esc(x.name)}</option>`).join("")}
+                </select>
+                <button type="button" data-id="${esc(s.id)}" data-del="1" class="px-3 py-1.5 rounded-lg border surface text-xs sm:text-sm ${armed === s.id ? "mark-a font-bold" : ""}">${armed === s.id ? "O‘chirilsinmi?" : "O‘chirish"}</button>
+              </div>
+              <div class="text-xs muted">To‘lov qilingan oylar: ${esc(paidMonths)}</div>
+            </div>`;
+          }).join("") +
+          `</div>`;
+      }
+    }
+
+    // Tugmalar hodisalari
+    document.addEventListener("click", (e) => {
+      const btn = e.target.closest("button");
+      if (!btn) return;
+      const d = btn.dataset;
+      const student = S.find((x) => x.id === d.id);
+      const prevArmed = armed;
+      armed = "";
+      say("");
+
+      if (d.sub) {
+        sub = d.sub;
+        grp = 1;
+      } else if (d.grp) {
+        grp = Number(d.grp);
+      } else if (d.view) {
+        view = d.view;
+      } else if (btn.id === "newg") {
+        const maxNum = Math.max(4, ...Object.values(G).filter((g) => g && g.subject === sub).map((g) => Number(g.num) || 0));
+        const num = maxNum + 1;
+        const o = { subject: sub, num, name: `${num}-guruh`, time: "" };
+        G[`${sub}-${num}`] = o;
+        grp = num;
+        putDoc("groups", `${sub}-${num}`, o);
+      } else if (btn.id === "delg") {
+        if (allStudents().length) {
+          say("Avval o‘quvchilarni ko‘chiring yoki o‘chiring.");
+        } else if (prevArmed !== "g") {
+          armed = "g";
+        } else {
+          const o = { subject: sub, num: grp, hidden: true };
+          G[`${sub}-${grp}`] = o;
+          putDoc("groups", `${sub}-${grp}`, o);
+        }
+      } else if (btn.id === "add") {
+        const name = $("nm").value.trim();
+        if (!name || !grp || !ready) return;
+        const id = "s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        const o = { id, name, phone: $("ph").value.trim(), subject: sub, group: grp, att: {}, paid: {}, note: {} };
+        S.push(o);
+        putDoc("students", id, o);
+        $("nm").value = "";
+        $("ph").value = "";
+      } else if (btn.id === "csv") {
+        const ds = daysInMonth();
+        const qCsv = (v) => {
+          let s = String(v ?? "");
+          if (/^[=+\-@]/.test(s)) s = "'" + s;
+          return '"' + s.replace(/"/g, '""') + '"';
+        };
+        const rows = [
+          ["Ism", "Telefon", ...ds.map((x) => +x.slice(8)), "K", "Y", "S", "%", "To‘lov"],
+          ...shownStudents().map((s) => {
+            const c = totals(s);
+            return [
+              s.name,
+              s.phone || "",
+              ...ds.map((x) => MK[(s.att || {})[x]] || ""),
+              c.p,
+              c.a,
+              c.e,
+              c.pc,
+              (s.paid || {})[date.slice(0, 7)] ? "To‘lagan" : "Qarzdor"
+            ];
+          })
+        ];
+        const csvData = "\ufeff" + rows.map((r) => r.map(qCsv).join(",")).join("\n");
+        const blob = new Blob([csvData], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `davomat-${sub}-${grp}-${date.slice(0, 7)}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+        say("CSV fayl yuklab olindi.");
+      } else if (student) {
+        if (d.day || d.set) {
+          const key = d.day || date;
+          const cur = (student.att || {})[key] || "";
+          const nextVal = d.day ? NEXT[cur] : (cur === d.set ? "" : d.set);
+          student.att = { ...(student.att || {}) };
+          if (nextVal) student.att[key] = nextVal;
+          else delete student.att[key];
+          putDoc("students", student.id, { att: student.att });
+        } else if (d.pay) {
+          const m = date.slice(0, 7);
+          student.paid = { ...(student.paid || {}), [m]: !Boolean((student.paid || {})[m]) };
+          putDoc("students", student.id, { paid: student.paid });
+        } else if (d.del) {
+          if (prevArmed === student.id) deleteStudent(student.id);
+          else armed = student.id;
+        } else if (d.tell) {
+          const msg = `Assalomu alaykum! Farzandingiz ${student.name} ${date} kuni ${SUB[sub]} darsiga kelmadi. Maxmudov School`;
+          copyText(msg);
+        }
+      }
+
+      render();
+    });
+
+    // Input o'zgarishlari
+    document.addEventListener("change", (e) => {
+      const t = e.target;
+      const student = S.find((x) => x.id === t.dataset.id);
+
+      if (t.id === "dt" && t.value) {
+        date = t.value;
+      } else if (t.id === "gname" || t.id === "gtime") {
+        const g = groups(sub).find((x) => x.num === grp);
+        if (!g) return;
+        if (t.id === "gname") g.name = t.value.trim() || g.name;
+        else g.time = t.value.trim();
+        G[`${sub}-${grp}`] = g;
+        putDoc("groups", `${sub}-${grp}`, g);
+      } else if (student && t.dataset.note) {
+        student.note = { ...(student.note || {}), [date]: t.value };
+        putDoc("students", student.id, { note: student.note });
+        return;
+      } else if (student && t.dataset.move) {
+        student.group = Number(t.value);
+        putDoc("students", student.id, { group: student.group });
+      } else {
+        return;
+      }
+
+      setTimeout(render, 0);
+    });
+
+    $("q").addEventListener("input", render);
+    $("nm").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") $("add").click();
+    });
+    $("dt").value = date;
+
+    // Mavzu boshqaruvi
+    function applyTheme(mode) {
+      if (mode === "light" || mode === "dark") {
+        document.documentElement.setAttribute("data-theme", mode);
+      } else {
+        document.documentElement.removeAttribute("data-theme");
+      }
+      $("theme-toggle").textContent = mode === "dark" ? "Yorug‘ mavzu" : mode === "light" ? "Qorong‘i mavzu" : "Avto mavzu";
+    }
+
+    let themeMode = localStorage.getItem(THEME_KEY) || "auto";
+    applyTheme(themeMode);
+    $("theme-toggle").addEventListener("click", () => {
+      themeMode = themeMode === "auto" ? "dark" : themeMode === "dark" ? "light" : "auto";
+      localStorage.setItem(THEME_KEY, themeMode);
+      applyTheme(themeMode);
+    });
+
+    // Firebase modal boshqaruvi
+    const modal = $("cfg-modal");
+    $("cfg-open").addEventListener("click", () => {
+      $("cfg-input").value = localStorage.getItem(CFG_KEY) || "";
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    });
+    const closeModal = () => {
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    };
+    $("cfg-close").addEventListener("click", closeModal);
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) closeModal();
+    });
+
+    $("cfg-save").addEventListener("click", () => {
+      const raw = $("cfg-input").value.trim();
+      if (!raw) return;
+      try {
+        const parsed = JSON.parse(raw);
+        if (!parsed.projectId || !parsed.apiKey) {
+          say("Noto‘g‘ri konfiguratsiya: projectId va apiKey bo‘lishi kerak.");
+          return;
+        }
+        localStorage.setItem(CFG_KEY, JSON.stringify(parsed));
+        closeModal();
+        connectFirestore(parsed);
+      } catch (err) {
+        say("JSON formati noto‘g‘ri. Qayta tekshiring.");
+      }
+    });
+
+    $("cfg-clear").addEventListener("click", () => {
+      localStorage.removeItem(CFG_KEY);
+      $("cfg-input").value = "";
+      disconnectFirestore();
+      closeModal();
+      say("Lokal rejimga qaytdi.");
+    });
+
+    function disconnectFirestore() {
+      if (unsubStudents) { unsubStudents(); unsubStudents = null; }
+      if (unsubGroups) { unsubGroups(); unsubGroups = null; }
+      db = null;
+      ready = true;
+      setBadge("Lokal rejim", false);
+      render();
+    }
+
+    function connectFirestore(cfg) {
+      if (!window.firebase || !cfg) return;
+      try {
+        disconnectFirestore();
+        const appName = "maxmudov-school-app";
+        const existing = firebase.apps.find((a) => a.name === appName);
+        const app = existing ? existing : firebase.initializeApp(cfg, appName);
+        db = app.firestore();
+        setBadge("Firestore ulangan", true);
+        say("Umumiy baza bilan sinxronlanmoqda…");
+
+        unsubStudents = db.collection("students").onSnapshot(
+          (snap) => {
+            S = snap.docs.map((doc) => ({ ...doc.data(), id: doc.id }));
+            saveLocal();
+            ready = true;
+            const active = document.activeElement;
+            if (!(active && active.matches("#main input, #ginfo input"))) render();
+          },
+          (err) => {
+            console.error(err);
+            setBadge("Baza xatosi", false);
+            say("Bazani o‘qib bo‘lmadi. Firestore qoidalarini tekshiring.");
+          }
+        );
+
+        unsubGroups = db.collection("groups").onSnapshot(
+          (snap) => {
+            const nextG = {};
+            snap.docs.forEach((doc) => { nextG[doc.id] = { ...doc.data() }; });
+            G = nextG;
+            saveLocal();
+            const active = document.activeElement;
+            if (!(active && active.matches("#main input, #ginfo input"))) render();
+          },
+          (err) => console.error(err)
+        );
+      } catch (err) {
+        console.error(err);
+        setBadge("Ulanmadi", false);
+        say("Firebase’ga ulanib bo‘lmadi.");
+      }
+    }
+
+    // Boshlang'ich yuklash
+    loadLocal();
+    ready = true;
+    render();
+
+    let savedCfg = EMBEDDED_FIREBASE_CONFIG;
+    if (!savedCfg) {
+      try {
+        const raw = localStorage.getItem(CFG_KEY);
+        if (raw) savedCfg = JSON.parse(raw);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    if (savedCfg) {
+      connectFirestore(savedCfg);
+    } else {
+      setBadge("Lokal rejim", false);
+      say("Boshqalarga ham ko‘rinishi uchun «Firebase sozlamasi» tugmasidan umumiy bazani ulang.");
+    }
+  </script>
+</body>
+</html>
